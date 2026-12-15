@@ -146,8 +146,9 @@ export async function getLatestExports(): Promise<{ latest: LatestJson; all: Lat
 		};
 	});
 
-	// Sparklines (daily new downloads) for the eagerly-shipped rows only
-	const topRows = fullRows.filter((r) => r.rank <= TOP_LIMIT || r.pinned);
+	// Sparklines (daily new downloads) for the eagerly-shipped rows only. Every external-source row ships eagerly:
+	// the index page lists them on their own tab, not via the full-index search.
+	const topRows = fullRows.filter((r) => r.rank <= TOP_LIMIT || r.pinned || externalIds.has(r.id));
 	const sparkDates = (
 		await db
 			.selectDistinct({ date: snapshots.date })

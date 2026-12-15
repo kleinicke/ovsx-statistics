@@ -19,11 +19,20 @@ export function formatNumberFull(n: number): string {
 // name = the source's own ID. They are ranked after all Open VSX extensions.
 export const EXTERNAL_SOURCES: Record<string, { label: string; unit: string; url: (id: string) => string }> = {
 	zenodo: { label: 'Zenodo', unit: 'unique downloads', url: (id) => `https://zenodo.org/records/${id}` },
-	youtube: { label: 'YouTube', unit: 'views', url: (id) => `https://www.youtube.com/watch?v=${id}` }
+	youtube: { label: 'YouTube', unit: 'views', url: (id) => `https://www.youtube.com/watch?v=${id}` },
+	// IDs are "<owner>~<repo>" (Hugging Face datasets: "datasets~<owner>~<repo>"): a "/" would split the detail URL
+	huggingface: {
+		label: 'Hugging Face',
+		unit: 'downloads',
+		url: (id) => `https://huggingface.co/${id.replaceAll('~', '/')}`
+	},
+	github: { label: 'GitHub', unit: 'stars', url: (id) => `https://github.com/${id.replaceAll('~', '/')}` }
 };
 
 export const ZENODO_NAMESPACE = 'zenodo';
 export const YOUTUBE_NAMESPACE = 'youtube';
+export const HUGGINGFACE_NAMESPACE = 'huggingface';
+export const GITHUB_NAMESPACE = 'github';
 
 // Display labels for source_metrics keys, in display order
 export const METRIC_LABELS: Record<string, { label: string }> = {
@@ -34,5 +43,12 @@ export const METRIC_LABELS: Record<string, { label: string }> = {
 	version_unique_downloads: { label: 'Unique downloads (this version)' },
 	version_downloads: { label: 'Total downloads (this version)' },
 	version_unique_views: { label: 'Unique views (this version)' },
-	version_views: { label: 'Total views (this version)' }
+	version_views: { label: 'Total views (this version)' },
+	downloads_all_time: { label: 'Downloads (all time)' },
+	downloads_30d: { label: 'Downloads (last 30 days)' },
+	likes: { label: 'Likes' },
+	stars: { label: 'Stars' },
+	forks: { label: 'Forks' },
+	watchers: { label: 'Watchers' },
+	open_issues: { label: 'Open issues and pull requests' }
 };

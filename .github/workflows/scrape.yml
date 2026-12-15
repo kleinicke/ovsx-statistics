@@ -17,6 +17,8 @@ jobs:
       TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
       # Optional: official YouTube Data API key; falls back to scraping the watch page
       YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+      # GitHub stars: the workflow token lifts the API rate limit
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v5
 

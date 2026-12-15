@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { PageData } from './$types';
 	import type { LatestAllJson, LeaderboardRow } from '$lib/types.js';
-	import { formatNumber } from '$lib/utils.js';
+	import { formatNumber, EXTERNAL_SOURCES } from '$lib/utils.js';
 	import Sparkline from '$lib/components/Sparkline.svelte';
 	import { Pin, TrendingUp, TrendingDown, Minus, ArrowUp, ArrowDown, Flame } from 'lucide-svelte';
 
@@ -10,13 +10,26 @@
 	let search = $state('');
 	let tagSearch = $state('');
 
+	// Two menus: Open VSX extensions, and the other tracked sources (Zenodo, YouTube, Hugging Face, GitHub). Every
+	// external row is in latest.json, so the second tab never needs the full index.
+	const isExternal = (r: LeaderboardRow) => r.namespace in EXTERNAL_SOURCES;
+	let view = $state<'extensions' | 'other'>('extensions');
+	let sourceFilter = $state<string>('all');
+	const externalRows = $derived(data.rows.filter(isExternal));
+	const extensionTotal = $derived(data.totalCount - externalRows.length);
+	const sourceCounts = $derived(
+		Object.keys(EXTERNAL_SOURCES)
+			.map((id) => ({ id, count: externalRows.filter((r) => r.namespace === id).length }))
+			.filter((s) => s.count > 0)
+	);
+
 	// The eager payload only holds the top rows; the full index is fetched
 	// once, in the background, the first time the user starts filtering.
 	let allRows: LeaderboardRow[] | null = $state(null);
 	let allRequested = false;
 
 	async function ensureAllRows() {
-		if (allRequested || data.rows.length >= data.totalCount) return;
+		if (allRequested || data.rows.length >= data.totalCount) return; // externals are all in data.rows
 		allRequested = true;
 		try {
 			const res = await fetch('/latest-all.json');
@@ -37,8 +50,27 @@
 	const isFiltering = $derived(search.trim() !== '' || tagSearch.trim() !== '');
 	const source = $derived(isFiltering || limit > data.rows.length ? (allRows ?? data.rows) : data.rows);
 
+	const matches = (r: LeaderboardRow) => {
+		const s = search.toLowerCase();
+		const t = tagSearch.toLowerCase().trim();
+		const matchesText =
+			!s ||
+			r.displayName.toLowerCase().includes(s) ||
+			`${r.namespace}.${r.name}`.toLowerCase().includes(s) ||
+			(r.tags ?? []).some((tag) => tag.toLowerCase().includes(s));
+		const matchesTag = !t || (r.tags ?? []).some((tag) => tag.toLowerCase().includes(t));
+		return matchesText && matchesTag;
+	};
+
+	const otherDisplayed = $derived(
+		externalRows
+			.filter((r) => (sourceFilter === 'all' || r.namespace === sourceFilter) && matches(r))
+			.sort((a, b) => b.downloadCount - a.downloadCount)
+	);
+
 	const filtered = $derived(
 		source.filter((r) => {
+			if (isExternal(r)) return false;
 			const s = search.toLowerCase();
 			const t = tagSearch.toLowerCase().trim();
 			const matchesText =
@@ -56,7 +88,7 @@
 
 	async function showMore() {
 		await ensureAllRows();
-		limit = Math.min(limit + PAGE, data.totalCount);
+		limit = Math.min(limit + PAGE, extensionTotal);
 	}
 </script>
 
@@ -121,12 +153,33 @@
 		</div>
 
 		<div class="rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] px-4 py-3 text-sm">
-			<div class="font-semibold text-xl">{data.totalCount}</div>
-			<div class="text-[var(--color-muted-foreground)]">Extensions tracked</div>
+			<div class="font-semibold text-xl">{view === 'extensions' ? extensionTotal : externalRows.length}</div>
+			<div class="text-[var(--color-muted-foreground)]">
+				{view === 'extensions' ? 'Extensions tracked' : 'Other items tracked'}
+			</div>
 		</div>
 	</div>
 
-	{#if data.movers.length > 0}
+	{#snippet tab(label: string, active: boolean, count: number, onclick: () => void)}
+		<button
+			type="button"
+			{onclick}
+			aria-pressed={active}
+			class="rounded-md px-3 py-1.5 text-sm font-medium transition-colors {active
+				? 'bg-[var(--color-card)] shadow-sm'
+				: 'text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)]'}"
+		>
+			{label}
+			<span class="ml-1 text-xs text-[var(--color-muted-foreground)] tabular-nums">{count}</span>
+		</button>
+	{/snippet}
+
+	<div class="inline-flex gap-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-muted)] p-1" role="group" aria-label="What to show">
+		{@render tab('Extensions', view === 'extensions', extensionTotal, () => (view = 'extensions'))}
+		{@render tab('Other sources', view === 'other', externalRows.length, () => (view = 'other'))}
+	</div>
+
+	{#if view === 'extensions' && data.movers.length > 0}
 		<div class="space-y-3">
 			<h2 class="font-semibold text-lg flex items-center gap-1.5">
 				<Flame class="h-4 w-4 text-[var(--color-amber)]" />
@@ -156,12 +209,93 @@
 		</div>
 	{/if}
 
+	{#if view === 'other'}
+		<div class="space-y-4">
+			<div class="flex items-center gap-2 flex-wrap">
+				<div class="flex gap-1.5 flex-wrap" role="group" aria-label="Source">
+					{#each [{ id: 'all', count: externalRows.length }, ...sourceCounts] as s (s.id)}
+						<button
+							type="button"
+							onclick={() => (sourceFilter = s.id)}
+							aria-pressed={sourceFilter === s.id}
+							class="rounded-full border px-3 py-1 text-xs font-medium transition-colors {sourceFilter === s.id
+								? 'border-[var(--color-primary)] bg-[var(--color-accent)]'
+								: 'border-[var(--color-border)] text-[var(--color-muted-foreground)] hover:bg-[var(--color-accent)]'}"
+						>
+							{s.id === 'all' ? 'All' : EXTERNAL_SOURCES[s.id].label}
+							<span class="tabular-nums">{s.count}</span>
+						</button>
+					{/each}
+				</div>
+				<input
+					bind:value={search}
+					placeholder="Filter…"
+					class="ml-auto h-8 rounded-md border border-[var(--color-border)] bg-[var(--color-background)] px-3 text-sm outline-none focus:ring-2 focus:ring-[var(--color-primary)]/20 w-48"
+				/>
+			</div>
+
+			<div class="rounded-lg border border-[var(--color-border)] overflow-x-auto">
+				<table class="w-full text-sm">
+					<thead>
+						<tr class="border-b border-[var(--color-border)] bg-[var(--color-muted)]">
+							<th class="px-3 py-3 sm:px-4 text-left font-medium text-[var(--color-muted-foreground)]">Name</th>
+							<th class="hidden sm:table-cell px-4 py-3 text-left font-medium text-[var(--color-muted-foreground)]">Source</th>
+							<th class="px-3 py-3 sm:px-4 text-right font-medium text-[var(--color-muted-foreground)]">Total</th>
+							<th class="px-3 py-3 sm:px-4 text-right font-medium text-[var(--color-muted-foreground)]">+24h</th>
+							<th class="hidden sm:table-cell px-4 py-3 text-right font-medium text-[var(--color-muted-foreground)]">+7d</th>
+							<th class="hidden md:table-cell px-4 py-3 text-right font-medium text-[var(--color-muted-foreground)]">Trend</th>
+						</tr>
+					</thead>
+					<tbody class="divide-y divide-[var(--color-border)]">
+						{#each otherDisplayed as row (row.id)}
+							{@const src = EXTERNAL_SOURCES[row.namespace]}
+							<tr class="hover:bg-[var(--color-accent)] transition-colors">
+								<td class="px-3 py-2.5 sm:px-4 sm:py-3 min-w-0">
+									<a href="/{row.namespace}/{row.name}" class="hover:underline flex items-center gap-1.5 font-medium">
+										{#if row.pinned}
+											<Pin class="h-3 w-3 text-[var(--color-amber)] shrink-0" />
+										{/if}
+										<span class="truncate">{row.displayName}</span>
+									</a>
+								</td>
+								<td class="hidden sm:table-cell px-4 py-3 text-xs text-[var(--color-muted-foreground)] whitespace-nowrap">
+									{src.label}
+								</td>
+								<td class="px-3 py-2.5 sm:px-4 sm:py-3 text-right tabular-nums font-medium whitespace-nowrap text-xs sm:text-sm">
+									{formatNumber(row.downloadCount)}
+									<span class="text-[var(--color-muted-foreground)] font-normal text-xs">{src.unit}</span>
+								</td>
+								<td class="px-3 py-2.5 sm:px-4 sm:py-3 text-right tabular-nums text-xs whitespace-nowrap">
+									{@render deltaCell(row.delta)}
+								</td>
+								<td class="hidden sm:table-cell px-4 py-3 text-right tabular-nums text-xs whitespace-nowrap">
+									{@render deltaCell(row.delta7)}
+								</td>
+								<td class="hidden md:table-cell px-4 py-3 text-right">
+									{#if row.sparkline}
+										<div class="flex justify-end"><Sparkline values={row.sparkline} /></div>
+									{:else}
+										<span class="text-[var(--color-muted-foreground)] text-xs">—</span>
+									{/if}
+								</td>
+							</tr>
+						{/each}
+						{#if otherDisplayed.length === 0}
+							<tr>
+								<td colspan="6" class="px-4 py-8 text-center text-[var(--color-muted-foreground)]">No results</td>
+							</tr>
+						{/if}
+					</tbody>
+				</table>
+			</div>
+		</div>
+	{:else}
 	<div class="space-y-4">
 		<div class="flex items-center gap-2 flex-wrap">
 			<h2 class="font-semibold text-lg">Leaderboard</h2>
 			{#if !isFiltering && data.rows.length < data.totalCount}
 				<span class="text-xs text-[var(--color-muted-foreground)]">
-					top {data.rows.length} — search covers all {data.totalCount}
+					top {data.rows.length - externalRows.length} — search covers all {extensionTotal}
 				</span>
 			{:else if isFiltering && !allRows && data.rows.length < data.totalCount}
 				<span class="text-xs text-[var(--color-muted-foreground)]">loading full index…</span>
@@ -267,10 +401,10 @@
 			</table>
 		</div>
 
-		{#if !isFiltering && displayed.length < data.totalCount}
+		{#if !isFiltering && displayed.length < extensionTotal}
 			<div class="flex items-center justify-center gap-3 pt-1">
 				<span class="text-xs text-[var(--color-muted-foreground)]">
-					Showing {displayed.length.toLocaleString('en-US')} of {data.totalCount.toLocaleString('en-US')}
+					Showing {displayed.length.toLocaleString('en-US')} of {extensionTotal.toLocaleString('en-US')}
 				</span>
 				<button
 					type="button"
@@ -282,4 +416,5 @@
 			</div>
 		{/if}
 	</div>
+{/if}
 </div>

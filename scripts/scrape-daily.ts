@@ -4,6 +4,8 @@ import { runScrape } from '../src/lib/server/scraper.js';
 import { scrapeJetbrainsDownloads } from '../src/lib/server/jetbrains-scraper.js';
 import { scrapeZenodoDownloads } from '../src/lib/server/zenodo-scraper.js';
 import { scrapeYoutubeViews } from '../src/lib/server/youtube-scraper.js';
+import { scrapeHuggingfaceDownloads } from '../src/lib/server/huggingface-scraper.js';
+import { scrapeGithubStars } from '../src/lib/server/github-scraper.js';
 import { discoverVscodeIds, scrapeVscodeInstalls } from '../src/lib/server/vscode-scraper.js';
 
 const MAX_ERROR_RATE = 0.05;
@@ -72,6 +74,23 @@ try {
 	failed = true;
 	console.error(`[scrape-daily] Zenodo scrape failed: ${e}`);
 	summary.push(`- ❌ Zenodo scrape failed: ${e}`);
+}
+
+for (const [label, source, run] of [
+	['Hugging Face downloads', 'huggingface', scrapeHuggingfaceDownloads],
+	['GitHub stars', 'github', scrapeGithubStars]
+] as const) {
+	try {
+		const result = await run();
+		console.log(`[scrape-daily] ${label} scraped=${result.scraped} errors=${result.errors.length}`);
+		logErrors(source, result.errors);
+		summary.push(`- ${label}: **${result.scraped}** scraped, ${result.errors.length} errors`);
+		if (result.errors.length > 0) failed = true;
+	} catch (e) {
+		failed = true;
+		console.error(`[scrape-daily] ${label} failed: ${e}`);
+		summary.push(`- ❌ ${label} failed: ${e}`);
+	}
 }
 
 // YouTube is best-effort: the watch-page fallback is often blocked on CI runners,
