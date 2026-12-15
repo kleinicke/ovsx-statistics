@@ -21,18 +21,19 @@ export const EXTERNAL_SOURCES: Record<string, { label: string; unit: string; url
 	zenodo: { label: 'Zenodo', unit: 'unique downloads', url: (id) => `https://zenodo.org/records/${id}` },
 	youtube: { label: 'YouTube', unit: 'views', url: (id) => `https://www.youtube.com/watch?v=${id}` },
 	// IDs are "<owner>~<repo>" (Hugging Face datasets: "datasets~<owner>~<repo>"): a "/" would split the detail URL
-	huggingface: {
+	// Keys with a dot: an Open VSX publisher name cannot contain one (there are publishers "huggingface" and "GitHub")
+	'huggingface.co': {
 		label: 'Hugging Face',
 		unit: 'downloads',
 		url: (id) => `https://huggingface.co/${id.replaceAll('~', '/')}`
 	},
-	github: { label: 'GitHub', unit: 'stars', url: (id) => `https://github.com/${id.replaceAll('~', '/')}` }
+	'github.com': { label: 'GitHub', unit: 'stars', url: (id) => `https://github.com/${id.replaceAll('~', '/')}` }
 };
 
 export const ZENODO_NAMESPACE = 'zenodo';
 export const YOUTUBE_NAMESPACE = 'youtube';
-export const HUGGINGFACE_NAMESPACE = 'huggingface';
-export const GITHUB_NAMESPACE = 'github';
+export const HUGGINGFACE_NAMESPACE = 'huggingface.co';
+export const GITHUB_NAMESPACE = 'github.com';
 
 // Display labels for source_metrics keys, in display order
 export const METRIC_LABELS: Record<string, { label: string }> = {
