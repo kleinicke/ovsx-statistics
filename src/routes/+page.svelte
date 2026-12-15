@@ -255,7 +255,7 @@
 										{#if row.pinned}
 											<Pin class="h-3 w-3 text-[var(--color-amber)] shrink-0" />
 										{/if}
-										<span class="truncate">{row.displayName}</span>
+										<span class="truncate max-w-[16rem] sm:max-w-[28rem]" title={row.displayName}>{row.displayName}</span>
 									</a>
 								</td>
 								<td class="hidden sm:table-cell px-4 py-3 text-xs text-[var(--color-muted-foreground)] whitespace-nowrap">
