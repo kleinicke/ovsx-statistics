@@ -19,7 +19,6 @@ export function formatNumberFull(n: number): string {
 // name = the source's own ID. They are ranked after all Open VSX extensions.
 export const EXTERNAL_SOURCES: Record<string, { label: string; unit: string; url: (id: string) => string }> = {
 	zenodo: { label: 'Zenodo', unit: 'unique downloads', url: (id) => `https://zenodo.org/records/${id}` },
-	youtube: { label: 'YouTube', unit: 'views', url: (id) => `https://www.youtube.com/watch?v=${id}` },
 	// IDs are "<owner>~<repo>" (Hugging Face datasets: "datasets~<owner>~<repo>"): a "/" would split the detail URL
 	// Keys with a dot: an Open VSX publisher name cannot contain one (there are publishers "huggingface" and "GitHub")
 	'huggingface.co': {
@@ -31,7 +30,6 @@ export const EXTERNAL_SOURCES: Record<string, { label: string; unit: string; url
 };
 
 export const ZENODO_NAMESPACE = 'zenodo';
-export const YOUTUBE_NAMESPACE = 'youtube';
 export const HUGGINGFACE_NAMESPACE = 'huggingface.co';
 export const GITHUB_NAMESPACE = 'github.com';
 

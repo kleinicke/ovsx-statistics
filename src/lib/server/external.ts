@@ -18,7 +18,7 @@ export interface ExternalItem {
 	metrics: Record<string, number>;
 }
 
-// Store one pseudo-extension (namespace = source) and today's snapshot, like the Zenodo and YouTube scrapers do.
+// Store one pseudo-extension (namespace = source) and today's snapshot, like the Zenodo scraper does.
 export async function saveExternal(item: ExternalItem, date: string, scrapedAt: string): Promise<void> {
 	const meta = {
 		displayName: item.displayName,

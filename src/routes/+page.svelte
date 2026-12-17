@@ -10,7 +10,7 @@
 	let search = $state('');
 	let tagSearch = $state('');
 
-	// Two menus: Open VSX extensions, and the other tracked sources (Zenodo, YouTube, Hugging Face, GitHub). Every
+	// Two menus: Open VSX extensions, and the other tracked sources (Zenodo, Hugging Face, GitHub). Every
 	// external row is in latest.json, so the second tab never needs the full index.
 	const isExternal = (r: LeaderboardRow) => r.namespace in EXTERNAL_SOURCES;
 	let view = $state<'extensions' | 'other'>('extensions');
@@ -22,6 +22,30 @@
 			.map((id) => ({ id, count: externalRows.filter((r) => r.namespace === id).length }))
 			.filter((s) => s.count > 0)
 	);
+
+	// Column sorting, shared by both tables. `null` keeps the default order (rank / total).
+	type SortKey = 'name' | 'downloadCount' | 'delta' | 'delta7';
+	let sort = $state<{ key: SortKey; desc: boolean } | null>(null);
+
+	function toggleSort(key: SortKey) {
+		// Numbers start with the largest first, names alphabetically
+		sort = sort?.key === key ? { key, desc: !sort.desc } : { key, desc: key !== 'name' };
+		ensureAllRows();
+	}
+
+	function sortRows(rows: LeaderboardRow[]) {
+		if (!sort) return rows;
+		const { key, desc } = sort;
+		const dir = desc ? -1 : 1;
+		return [...rows].sort((a, b) => {
+			if (key === 'name') return dir * a.displayName.localeCompare(b.displayName);
+			const x = a[key] ?? null;
+			const y = b[key] ?? null;
+			// Rows without a value stay at the bottom in either direction
+			if (x === null || y === null) return (x === null ? 1 : 0) - (y === null ? 1 : 0);
+			return dir * (x - y) || b.downloadCount - a.downloadCount;
+		});
+	}
 
 	// The eager payload only holds the top rows; the full index is fetched
 	// once, in the background, the first time the user starts filtering.
@@ -48,7 +72,7 @@
 	let limit = $state(data.rows.length);
 
 	const isFiltering = $derived(search.trim() !== '' || tagSearch.trim() !== '');
-	const source = $derived(isFiltering || limit > data.rows.length ? (allRows ?? data.rows) : data.rows);
+	const source = $derived(isFiltering || sort || limit > data.rows.length ? (allRows ?? data.rows) : data.rows);
 
 	const matches = (r: LeaderboardRow) => {
 		const s = search.toLowerCase();
@@ -63,9 +87,11 @@
 	};
 
 	const otherDisplayed = $derived(
-		externalRows
-			.filter((r) => (sourceFilter === 'all' || r.namespace === sourceFilter) && matches(r))
-			.sort((a, b) => b.downloadCount - a.downloadCount)
+		sortRows(
+			externalRows
+				.filter((r) => (sourceFilter === 'all' || r.namespace === sourceFilter) && matches(r))
+				.sort((a, b) => b.downloadCount - a.downloadCount)
+		)
 	);
 
 	const filtered = $derived(
@@ -84,7 +110,8 @@
 	);
 
 	// When searching, show every match; when browsing, page through with the limit.
-	const displayed = $derived(isFiltering ? filtered : filtered.slice(0, limit));
+	const sorted = $derived(sortRows(filtered));
+	const displayed = $derived(isFiltering ? sorted : sorted.slice(0, limit));
 
 	async function showMore() {
 		await ensureAllRows();
@@ -135,6 +162,30 @@
 			<Minus class="h-3 w-3 inline" />
 		</span>
 	{/if}
+{/snippet}
+
+{#snippet sortHeader(key: SortKey, label: string, classes: string)}
+	<th
+		class="{classes} font-medium text-[var(--color-muted-foreground)]"
+		aria-sort={sort?.key === key ? (sort.desc ? 'descending' : 'ascending') : undefined}
+	>
+		<button
+			type="button"
+			onclick={() => toggleSort(key)}
+			class="inline-flex items-center gap-0.5 whitespace-nowrap hover:text-[var(--color-foreground)] {sort?.key === key
+				? 'text-[var(--color-foreground)]'
+				: ''}"
+		>
+			{label}
+			{#if sort?.key === key}
+				{#if sort.desc}
+					<ArrowDown class="h-3 w-3" />
+				{:else}
+					<ArrowUp class="h-3 w-3" />
+				{/if}
+			{/if}
+		</button>
+	</th>
 {/snippet}
 
 <div class="space-y-8">
@@ -238,11 +289,11 @@
 				<table class="w-full text-sm">
 					<thead>
 						<tr class="border-b border-[var(--color-border)] bg-[var(--color-muted)]">
-							<th class="px-3 py-3 sm:px-4 text-left font-medium text-[var(--color-muted-foreground)]">Name</th>
+							{@render sortHeader('name', 'Name', 'px-3 py-3 sm:px-4 text-left')}
 							<th class="hidden sm:table-cell px-4 py-3 text-left font-medium text-[var(--color-muted-foreground)]">Source</th>
-							<th class="px-3 py-3 sm:px-4 text-right font-medium text-[var(--color-muted-foreground)]">Total</th>
-							<th class="px-3 py-3 sm:px-4 text-right font-medium text-[var(--color-muted-foreground)]">+24h</th>
-							<th class="hidden sm:table-cell px-4 py-3 text-right font-medium text-[var(--color-muted-foreground)]">+7d</th>
+							{@render sortHeader('downloadCount', 'Total', 'px-3 py-3 sm:px-4 text-right')}
+							{@render sortHeader('delta', '+24h', 'px-3 py-3 sm:px-4 text-right')}
+							{@render sortHeader('delta7', '+7d', 'hidden sm:table-cell px-4 py-3 text-right')}
 							<th class="hidden md:table-cell px-4 py-3 text-right font-medium text-[var(--color-muted-foreground)]">Trend</th>
 						</tr>
 					</thead>
@@ -321,11 +372,13 @@
 			<table class="w-full text-sm">
 				<thead>
 					<tr class="border-b border-[var(--color-border)] bg-[var(--color-muted)]">
-						<th class="px-3 py-3 sm:px-4 text-left font-medium text-[var(--color-muted-foreground)] w-14 sm:w-16">#</th>
-						<th class="px-3 py-3 sm:px-4 text-left font-medium text-[var(--color-muted-foreground)]">Extension</th>
-						<th class="px-3 py-3 sm:px-4 text-right font-medium text-[var(--color-muted-foreground)]">Downloads</th>
-						<th class="px-3 py-3 sm:px-4 text-right font-medium text-[var(--color-muted-foreground)]">+24h</th>
-						<th class="hidden sm:table-cell px-4 py-3 text-right font-medium text-[var(--color-muted-foreground)]">+7d</th>
+						<th class="px-3 py-3 sm:px-4 text-left font-medium text-[var(--color-muted-foreground)] w-14 sm:w-16">
+							<button type="button" onclick={() => (sort = null)} title="Sort by rank">#</button>
+						</th>
+						{@render sortHeader('name', 'Extension', 'px-3 py-3 sm:px-4 text-left')}
+						{@render sortHeader('downloadCount', 'Downloads', 'px-3 py-3 sm:px-4 text-right')}
+						{@render sortHeader('delta', '+24h', 'px-3 py-3 sm:px-4 text-right')}
+						{@render sortHeader('delta7', '+7d', 'hidden sm:table-cell px-4 py-3 text-right')}
 						<th class="hidden md:table-cell px-4 py-3 text-right font-medium text-[var(--color-muted-foreground)]">Trend</th>
 						<th class="hidden lg:table-cell px-4 py-3 text-right font-medium text-[var(--color-muted-foreground)]">Version</th>
 					</tr>

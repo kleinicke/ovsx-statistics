@@ -15,8 +15,6 @@ jobs:
     env:
       TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
       TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
-      # Optional: official YouTube Data API key; falls back to scraping the watch page
-      YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
       # GitHub stars: the workflow token lifts the API rate limit
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
@@ -39,14 +37,14 @@ jobs:
         # Runs even when the scrape step failed partway, as long as an export was written
         if: ${{ !cancelled() }}
         run: |
-          if git diff --quiet -- static/latest.json static/latest-all.json; then
+          git add static/latest.json static/latest-all.json static/my-extensions.json
+          if git diff --cached --quiet; then
             echo "exports unchanged"
             exit 0
           fi
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add static/latest.json static/latest-all.json
           git commit -m "Update latest extension ranking"
           git push
 

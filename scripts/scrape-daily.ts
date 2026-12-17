@@ -3,7 +3,6 @@ import { appendFile } from 'node:fs/promises';
 import { runScrape } from '../src/lib/server/scraper.js';
 import { scrapeJetbrainsDownloads } from '../src/lib/server/jetbrains-scraper.js';
 import { scrapeZenodoDownloads } from '../src/lib/server/zenodo-scraper.js';
-import { scrapeYoutubeViews } from '../src/lib/server/youtube-scraper.js';
 import { scrapeHuggingfaceDownloads } from '../src/lib/server/huggingface-scraper.js';
 import { scrapeGithubStars } from '../src/lib/server/github-scraper.js';
 import { discoverVscodeIds, scrapeVscodeInstalls } from '../src/lib/server/vscode-scraper.js';
@@ -91,19 +90,6 @@ for (const [label, source, run] of [
 		console.error(`[scrape-daily] ${label} failed: ${e}`);
 		summary.push(`- ❌ ${label} failed: ${e}`);
 	}
-}
-
-// YouTube is best-effort: the watch-page fallback is often blocked on CI runners,
-// so failures raise a warning annotation but never fail the job (or skip the deploy).
-try {
-	const youtube = await scrapeYoutubeViews();
-	console.log(`[scrape-daily] YouTube scraped=${youtube.scraped} errors=${youtube.errors.length}`);
-	logErrors('youtube', youtube.errors);
-	summary.push(`- YouTube views: **${youtube.scraped}** scraped, ${youtube.errors.length} errors`);
-	for (const err of youtube.errors) console.log(`::warning title=YouTube scrape::${err}`);
-} catch (e) {
-	console.log(`::warning title=YouTube scrape::${e}`);
-	summary.push(`- ⚠️ YouTube scrape failed: ${e}`);
 }
 
 if (openVsx.scraped > 0) {

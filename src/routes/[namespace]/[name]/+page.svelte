@@ -28,7 +28,7 @@
 	// VS Code snapshots start later than Open VSX ones, so pair them by date
 	const vsCodeByDate = $derived(new Map(data.vsCodeHistory.map((v) => [v.date, v])));
 
-	// Zenodo / YouTube entries are not Open VSX extensions
+	// Zenodo, Hugging Face and GitHub entries are not Open VSX extensions
 	const external = $derived(EXTERNAL_SOURCES[data.ext.namespace] ?? null);
 	const sourceLabel = $derived(external?.label ?? 'Open VSX');
 	const unit = $derived(external?.unit ?? 'downloads');

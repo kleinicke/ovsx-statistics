@@ -76,7 +76,7 @@ export async function getLatestExports(): Promise<{ latest: LatestJson; all: Lat
 		.from(snapshots)
 		.innerJoin(extensions, eq(snapshots.extensionId, extensions.id))
 		.where(eq(snapshots.date, date))
-		// External sources (Zenodo, YouTube) are not Open VSX extensions: keep them out of the ranking, at the end
+		// External sources (Zenodo, Hugging Face, GitHub) are not Open VSX extensions: keep them out of the ranking, at the end
 		.orderBy(
 			sql`case when ${extensions.namespace} in ${Object.keys(EXTERNAL_SOURCES)} then 1 else 0 end`,
 			desc(snapshots.downloadCount)
