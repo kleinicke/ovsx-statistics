@@ -4,17 +4,39 @@
 	import { formatNumber, EXTERNAL_SOURCES } from '$lib/utils.js';
 	import Sparkline from '$lib/components/Sparkline.svelte';
 	import { Pin, TrendingUp, TrendingDown, Minus, ArrowUp, ArrowDown, Flame } from 'lucide-svelte';
+	import { onMount } from 'svelte';
 
 	let { data }: { data: PageData } = $props();
 
-	let search = $state('');
-	let tagSearch = $state('');
+	// The view (tab, source filter, search, sort, rows shown) is kept for the browser session, so coming back from a
+	// detail page, with the back button or the "Back to leaderboard" link, shows what was selected before.
+	const VIEW_KEY = 'ovsx-index-view';
+	type SortKey = 'name' | 'source' | 'downloadCount' | 'delta' | 'delta7';
+	type SavedView = {
+		view: 'extensions' | 'other';
+		sourceFilter: string;
+		search: string;
+		tagSearch: string;
+		sort: { key: SortKey; desc: boolean } | null;
+		limit: number;
+	};
+	function loadView(): Partial<SavedView> {
+		try {
+			return JSON.parse(sessionStorage.getItem(VIEW_KEY) ?? '{}') as Partial<SavedView>;
+		} catch {
+			return {};
+		}
+	}
+	const saved = loadView();
+
+	let search = $state(typeof saved.search === 'string' ? saved.search : '');
+	let tagSearch = $state(typeof saved.tagSearch === 'string' ? saved.tagSearch : '');
 
 	// Two menus: Open VSX extensions, and the other tracked sources (Zenodo, Hugging Face, GitHub). Every
 	// external row is in latest.json, so the second tab never needs the full index.
 	const isExternal = (r: LeaderboardRow) => r.namespace in EXTERNAL_SOURCES;
-	let view = $state<'extensions' | 'other'>('extensions');
-	let sourceFilter = $state<string>('all');
+	let view = $state<'extensions' | 'other'>(saved.view === 'other' ? 'other' : 'extensions');
+	let sourceFilter = $state<string>(typeof saved.sourceFilter === 'string' ? saved.sourceFilter : 'all');
 	const externalRows = $derived(data.rows.filter(isExternal));
 	const extensionTotal = $derived(data.totalCount - externalRows.length);
 	const sourceCounts = $derived(
@@ -24,8 +46,7 @@
 	);
 
 	// Column sorting, shared by both tables. `null` keeps the default order (rank / total).
-	type SortKey = 'name' | 'downloadCount' | 'delta' | 'delta7';
-	let sort = $state<{ key: SortKey; desc: boolean } | null>(null);
+	let sort = $state<{ key: SortKey; desc: boolean } | null>(saved.sort ?? null);
 
 	function toggleSort(key: SortKey) {
 		// Numbers start with the largest first, names alphabetically
@@ -39,6 +60,10 @@
 		const dir = desc ? -1 : 1;
 		return [...rows].sort((a, b) => {
 			if (key === 'name') return dir * a.displayName.localeCompare(b.displayName);
+			if (key === 'source') {
+				const label = (r: LeaderboardRow) => EXTERNAL_SOURCES[r.namespace]?.label ?? r.namespace;
+				return dir * label(a).localeCompare(label(b)) || b.downloadCount - a.downloadCount;
+			}
 			const x = a[key] ?? null;
 			const y = b[key] ?? null;
 			// Rows without a value stay at the bottom in either direction
@@ -69,7 +94,7 @@
 	// How many rows to render when browsing (not searching). Starts at the eager
 	// top rows; "Show more" loads the full index and reveals another page.
 	const PAGE = 500;
-	let limit = $state(data.rows.length);
+	let limit = $state(Math.max(data.rows.length, typeof saved.limit === 'number' ? saved.limit : 0));
 
 	const isFiltering = $derived(search.trim() !== '' || tagSearch.trim() !== '');
 	const source = $derived(isFiltering || sort || limit > data.rows.length ? (allRows ?? data.rows) : data.rows);
@@ -112,6 +137,20 @@
 	// When searching, show every match; when browsing, page through with the limit.
 	const sorted = $derived(sortRows(filtered));
 	const displayed = $derived(isFiltering ? sorted : sorted.slice(0, limit));
+
+	// A restored view that needs more than the eager rows loads the full index
+	onMount(() => {
+		if (limit > data.rows.length || sort || isFiltering) ensureAllRows();
+	});
+
+	$effect(() => {
+		const view_: SavedView = { view, sourceFilter, search, tagSearch, sort, limit };
+		try {
+			sessionStorage.setItem(VIEW_KEY, JSON.stringify(view_));
+		} catch {
+			// storage unavailable (private mode): the view is simply not kept
+		}
+	});
 
 	async function showMore() {
 		await ensureAllRows();
@@ -290,7 +329,7 @@
 					<thead>
 						<tr class="border-b border-[var(--color-border)] bg-[var(--color-muted)]">
 							{@render sortHeader('name', 'Name', 'px-3 py-3 sm:px-4 text-left')}
-							<th class="hidden sm:table-cell px-4 py-3 text-left font-medium text-[var(--color-muted-foreground)]">Source</th>
+							{@render sortHeader('source', 'Source', 'hidden sm:table-cell px-4 py-3 text-left')}
 							{@render sortHeader('downloadCount', 'Total', 'px-3 py-3 sm:px-4 text-right')}
 							{@render sortHeader('delta', '+24h', 'px-3 py-3 sm:px-4 text-right')}
 							{@render sortHeader('delta7', '+7d', 'hidden sm:table-cell px-4 py-3 text-right')}
