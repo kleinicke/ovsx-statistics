@@ -49,8 +49,8 @@
 	let sort = $state<{ key: SortKey; desc: boolean } | null>(saved.sort ?? null);
 
 	function toggleSort(key: SortKey) {
-		// Numbers start with the largest first, names alphabetically
-		sort = sort?.key === key ? { key, desc: !sort.desc } : { key, desc: key !== 'name' };
+		// Numbers start with the largest first, names and sources alphabetically
+		sort = sort?.key === key ? { key, desc: !sort.desc } : { key, desc: key !== 'name' && key !== 'source' };
 		ensureAllRows();
 	}
 
