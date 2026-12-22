@@ -26,12 +26,20 @@ export const EXTERNAL_SOURCES: Record<string, { label: string; unit: string; url
 		unit: 'downloads',
 		url: (id) => `https://huggingface.co/${id.replaceAll('~', '/')}`
 	},
-	'github.com': { label: 'GitHub', unit: 'stars', url: (id) => `https://github.com/${id.replaceAll('~', '/')}` }
+	'github.com': { label: 'GitHub', unit: 'stars', url: (id) => `https://github.com/${id.replaceAll('~', '/')}` },
+	'registry.comfy.org': { label: 'ComfyUI', unit: 'downloads', url: (id) => `https://registry.comfy.org/nodes/${id}` },
+	'npmjs.com': { label: 'npm', unit: 'downloads', url: (id) => `https://www.npmjs.com/package/${id}` },
+	'pypi.org': { label: 'PyPI', unit: 'downloads', url: (id) => `https://pypistats.org/packages/${id}` },
+	'crates.io': { label: 'crates.io', unit: 'downloads', url: (id) => `https://crates.io/crates/${id}` }
 };
 
 export const ZENODO_NAMESPACE = 'zenodo';
 export const HUGGINGFACE_NAMESPACE = 'huggingface.co';
 export const GITHUB_NAMESPACE = 'github.com';
+export const COMFY_NAMESPACE = 'registry.comfy.org';
+export const NPM_NAMESPACE = 'npmjs.com';
+export const PYPI_NAMESPACE = 'pypi.org';
+export const CRATES_NAMESPACE = 'crates.io';
 
 // Display labels for source_metrics keys, in display order
 export const METRIC_LABELS: Record<string, { label: string }> = {

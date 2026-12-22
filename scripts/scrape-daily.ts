@@ -5,6 +5,7 @@ import { scrapeJetbrainsDownloads } from '../src/lib/server/jetbrains-scraper.js
 import { scrapeZenodoDownloads } from '../src/lib/server/zenodo-scraper.js';
 import { scrapeHuggingfaceDownloads } from '../src/lib/server/huggingface-scraper.js';
 import { scrapeGithubStars } from '../src/lib/server/github-scraper.js';
+import { scrapePackageDownloads } from '../src/lib/server/package-scraper.js';
 import { discoverVscodeIds, scrapeVscodeInstalls } from '../src/lib/server/vscode-scraper.js';
 
 const MAX_ERROR_RATE = 0.05;
@@ -77,7 +78,8 @@ try {
 
 for (const [label, source, run] of [
 	['Hugging Face downloads', 'huggingface', scrapeHuggingfaceDownloads],
-	['GitHub stars', 'github', scrapeGithubStars]
+	['GitHub stars', 'github', scrapeGithubStars],
+	['Package downloads', 'packages', scrapePackageDownloads]
 ] as const) {
 	try {
 		const result = await run();

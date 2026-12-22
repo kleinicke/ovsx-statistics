@@ -14,6 +14,8 @@ export interface ExternalItem {
 	/** The charted series: a cumulative count (daily numbers come from consecutive snapshots). */
 	count: number;
 	version: string;
+	/** Earlier days of the series, for sources that report them. */
+	history?: { date: string; count: number }[];
 	/** Further numbers for source_metrics. */
 	metrics: Record<string, number>;
 }
@@ -37,9 +39,19 @@ export async function saveExternal(item: ExternalItem, date: string, scrapedAt: 
 		.get();
 
 	await db.insert(extensionTags).values({ extensionId: ext!.id, tag: item.tag }).onConflictDoNothing();
+	// Today's row comes last and replaces a history row of the same date
+	const series = [...(item.history ?? []).filter((h) => h.date < date), { date, count: item.count }];
 	await db
 		.insert(snapshots)
-		.values({ extensionId: ext!.id, date, scrapedAt, downloadCount: item.count, version: item.version })
+		.values(
+			series.map((h) => ({
+				extensionId: ext!.id,
+				date: h.date,
+				scrapedAt,
+				downloadCount: h.count,
+				version: item.version
+			}))
+		)
 		.onConflictDoUpdate({
 			target: [snapshots.extensionId, snapshots.date],
 			set: {
