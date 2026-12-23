@@ -1,6 +1,7 @@
 import { desc, eq, inArray, lte, sql } from 'drizzle-orm';
 import { db } from './db/index.js';
 import { extensions, extensionTags, snapshots } from './db/schema.js';
+import { getPlatformRows } from './platform-rows.js';
 import { EXTERNAL_SOURCES } from '../utils.js';
 import type { LatestAllJson, LatestJson, LeaderboardRow } from '../types.js';
 
@@ -49,7 +50,7 @@ async function countsForDate(date: string): Promise<Map<number, number>> {
 export async function getLatestExports(): Promise<{ latest: LatestJson; all: LatestAllJson }> {
 	const generatedAt = new Date().toISOString();
 	const empty = {
-		latest: { rows: [], movers: [], totalCount: 0, latestDate: null, generatedAt },
+		latest: { rows: [], movers: [], platformRows: [], totalCount: 0, latestDate: null, generatedAt },
 		all: { rows: [], latestDate: null, generatedAt }
 	};
 
@@ -204,6 +205,12 @@ export async function getLatestExports(): Promise<{ latest: LatestJson; all: Lat
 		latest: {
 			rows: topRows,
 			movers,
+			platformRows: await getPlatformRows(fullRows, {
+				date,
+				prevDate: prevDate?.date,
+				weekDate: weekDate?.date,
+				sparkDates
+			}),
 			totalCount: fullRows.length,
 			latestDate: date,
 			generatedAt

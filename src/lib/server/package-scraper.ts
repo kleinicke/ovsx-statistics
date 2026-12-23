@@ -5,13 +5,16 @@ import { fetchJson } from './http.js';
 import { saveExternal, type ExternalItem } from './external.js';
 import { COMFY_NAMESPACE, CRATES_NAMESPACE, NPM_NAMESPACE, PYPI_NAMESPACE } from '../utils.js';
 
-// Published packages of the author on package registries.
+// Packages on package registries: the author's own and, for comparison, other barcode libraries.
+// (Barleader is on no registry; its GitHub release downloads are tracked in github-scraper.ts.)
 const COMFY_NODES = ['fastforks'];
-const NPM_PACKAGES = ['tapirscan'];
-const PYPI_PACKAGES = ['fastforks', 'tapirscan'];
-const CRATES = ['tapirscan'];
+const NPM_PACKAGES = ['tapirscan', 'zxing-wasm', 'rxing-wasm', 'zedbar'];
+const PYPI_PACKAGES = ['fastforks', 'tapirscan', 'zxing-cpp'];
+const CRATES = ['tapirscan', 'rxing', 'zedbar', 'zxing-cpp'];
+const OWN_PACKAGES = new Set(['fastforks', 'tapirscan']);
 
 const AUTHOR_TAG = 'kleinicke';
+const COMPARISON_TAG = 'barcode';
 const HEADERS = { 'User-Agent': 'vscode-extension-tracker/1.0', Accept: 'application/json' };
 const NPM_RANGE_DAYS = 365; // the range API serves at most 18 months per request
 
@@ -155,7 +158,11 @@ async function pypiPackage(name: string, today: string): Promise<Item> {
 		count: total,
 		history,
 		version: info.version ?? '1',
-		metrics: { downloads_all_time: total, downloads_30d: last30Days(days, today) }
+		// For older packages the sum starts 180 days back, so it is not an all-time total
+		metrics: {
+			[OWN_PACKAGES.has(name) ? 'downloads_all_time' : 'downloads_tracked']: total,
+			downloads_30d: last30Days(days, today)
+		}
 	};
 }
 
@@ -176,7 +183,8 @@ export async function scrapePackageDownloads(): Promise<{ scraped: number; error
 		for (const name of names) {
 			try {
 				const item = await load(name, date);
-				await saveExternal({ ...item, pinned: true, tag: AUTHOR_TAG }, date, scrapedAt);
+				const own = OWN_PACKAGES.has(name);
+				await saveExternal({ ...item, pinned: own, tag: own ? AUTHOR_TAG : COMPARISON_TAG }, date, scrapedAt);
 				scraped++;
 			} catch (e) {
 				errors.push(`${source} ${name}: ${e}`);

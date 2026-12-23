@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { PageData } from './$types';
 	import type { LatestAllJson, LeaderboardRow } from '$lib/types.js';
-	import { formatNumber, EXTERNAL_SOURCES } from '$lib/utils.js';
+	import { formatNumber, EXTERNAL_SOURCES, PLATFORMS } from '$lib/utils.js';
 	import Sparkline from '$lib/components/Sparkline.svelte';
 	import { Pin, TrendingUp, TrendingDown, Minus, ArrowUp, ArrowDown, Flame } from 'lucide-svelte';
 	import { onMount } from 'svelte';
@@ -32,16 +32,20 @@
 	let search = $state(typeof saved.search === 'string' ? saved.search : '');
 	let tagSearch = $state(typeof saved.tagSearch === 'string' ? saved.tagSearch : '');
 
-	// Two menus: Open VSX extensions, and the other tracked sources (Zenodo, Hugging Face, GitHub). Every
-	// external row is in latest.json, so the second tab never needs the full index.
+	// Two menus: Open VSX extensions, and the other tracked sources (Zenodo, package registries, …) plus one row per
+	// marketplace for the author's extensions. All of these are in latest.json, so the second tab never needs the
+	// full index.
 	const isExternal = (r: LeaderboardRow) => r.namespace in EXTERNAL_SOURCES;
 	let view = $state<'extensions' | 'other'>(saved.view === 'other' ? 'other' : 'extensions');
 	let sourceFilter = $state<string>(typeof saved.sourceFilter === 'string' ? saved.sourceFilter : 'all');
-	const externalRows = $derived(data.rows.filter(isExternal));
-	const extensionTotal = $derived(data.totalCount - externalRows.length);
+	const externalCount = $derived(data.rows.filter(isExternal).length);
+	const externalRows = $derived([...data.rows.filter(isExternal), ...data.platformRows]);
+	const extensionTotal = $derived(data.totalCount - externalCount);
+	const SOURCES: Record<string, { label: string; unit: string }> = { ...PLATFORMS, ...EXTERNAL_SOURCES };
+	const sourceOf = (r: LeaderboardRow) => r.platform ?? r.namespace;
 	const sourceCounts = $derived(
-		Object.keys(EXTERNAL_SOURCES)
-			.map((id) => ({ id, count: externalRows.filter((r) => r.namespace === id).length }))
+		Object.keys(SOURCES)
+			.map((id) => ({ id, count: externalRows.filter((r) => sourceOf(r) === id).length }))
 			.filter((s) => s.count > 0)
 	);
 
@@ -61,7 +65,7 @@
 		return [...rows].sort((a, b) => {
 			if (key === 'name') return dir * a.displayName.localeCompare(b.displayName);
 			if (key === 'source') {
-				const label = (r: LeaderboardRow) => EXTERNAL_SOURCES[r.namespace]?.label ?? r.namespace;
+				const label = (r: LeaderboardRow) => SOURCES[sourceOf(r)]?.label ?? r.namespace;
 				return dir * label(a).localeCompare(label(b)) || b.downloadCount - a.downloadCount;
 			}
 			const x = a[key] ?? null;
@@ -114,7 +118,7 @@
 	const otherDisplayed = $derived(
 		sortRows(
 			externalRows
-				.filter((r) => (sourceFilter === 'all' || r.namespace === sourceFilter) && matches(r))
+				.filter((r) => (sourceFilter === 'all' || sourceOf(r) === sourceFilter) && matches(r))
 				.sort((a, b) => b.downloadCount - a.downloadCount)
 		)
 	);
@@ -312,7 +316,7 @@
 								? 'border-[var(--color-primary)] bg-[var(--color-accent)]'
 								: 'border-[var(--color-border)] text-[var(--color-muted-foreground)] hover:bg-[var(--color-accent)]'}"
 						>
-							{s.id === 'all' ? 'All' : EXTERNAL_SOURCES[s.id].label}
+							{s.id === 'all' ? 'All' : SOURCES[s.id].label}
 							<span class="tabular-nums">{s.count}</span>
 						</button>
 					{/each}
@@ -338,7 +342,7 @@
 					</thead>
 					<tbody class="divide-y divide-[var(--color-border)]">
 						{#each otherDisplayed as row (row.id)}
-							{@const src = EXTERNAL_SOURCES[row.namespace]}
+							{@const src = SOURCES[sourceOf(row)]}
 							<tr class="hover:bg-[var(--color-accent)] transition-colors">
 								<td class="px-3 py-2.5 sm:px-4 sm:py-3 min-w-0">
 									<a href="/{row.namespace}/{row.name}" class="hover:underline flex items-center gap-1.5 font-medium">
@@ -385,7 +389,7 @@
 			<h2 class="font-semibold text-lg">Leaderboard</h2>
 			{#if !isFiltering && data.rows.length < data.totalCount}
 				<span class="text-xs text-[var(--color-muted-foreground)]">
-					top {data.rows.length - externalRows.length} — search covers all {extensionTotal}
+					top {data.rows.length - externalCount} — search covers all {extensionTotal}
 				</span>
 			{:else if isFiltering && !allRows && data.rows.length < data.totalCount}
 				<span class="text-xs text-[var(--color-muted-foreground)]">loading full index…</span>

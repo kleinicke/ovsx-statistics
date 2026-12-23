@@ -27,6 +27,11 @@ export const EXTERNAL_SOURCES: Record<string, { label: string; unit: string; url
 		url: (id) => `https://huggingface.co/${id.replaceAll('~', '/')}`
 	},
 	'github.com': { label: 'GitHub', unit: 'stars', url: (id) => `https://github.com/${id.replaceAll('~', '/')}` },
+	'releases.github.com': {
+		label: 'GitHub releases',
+		unit: 'downloads',
+		url: (id) => `https://github.com/${id.replaceAll('~', '/')}/releases`
+	},
 	'registry.comfy.org': { label: 'ComfyUI', unit: 'downloads', url: (id) => `https://registry.comfy.org/nodes/${id}` },
 	'npmjs.com': { label: 'npm', unit: 'downloads', url: (id) => `https://www.npmjs.com/package/${id}` },
 	'pypi.org': { label: 'PyPI', unit: 'downloads', url: (id) => `https://pypistats.org/packages/${id}` },
@@ -36,10 +41,21 @@ export const EXTERNAL_SOURCES: Record<string, { label: string; unit: string; url
 export const ZENODO_NAMESPACE = 'zenodo';
 export const HUGGINGFACE_NAMESPACE = 'huggingface.co';
 export const GITHUB_NAMESPACE = 'github.com';
+export const GITHUB_RELEASES_NAMESPACE = 'releases.github.com';
 export const COMFY_NAMESPACE = 'registry.comfy.org';
 export const NPM_NAMESPACE = 'npmjs.com';
 export const PYPI_NAMESPACE = 'pypi.org';
 export const CRATES_NAMESPACE = 'crates.io';
+
+// The author's extensions are published on several marketplaces; the "Other sources" list shows one row each
+export const PLATFORMS = {
+	openvsx: { label: 'Open VSX', unit: 'downloads' },
+	vscode: { label: 'VS Code', unit: 'installs' },
+	jetbrains: { label: 'JetBrains', unit: 'downloads' }
+};
+export type PlatformId = keyof typeof PLATFORMS;
+export const AUTHOR_NAMESPACE = 'kleinicke';
+export const AUTHOR_EXTENSIONS = ['tiff-visualizer', 'ply-visualizer'];
 
 // Display labels for source_metrics keys, in display order
 export const METRIC_LABELS: Record<string, { label: string }> = {
@@ -52,6 +68,7 @@ export const METRIC_LABELS: Record<string, { label: string }> = {
 	version_unique_views: { label: 'Unique views (this version)' },
 	version_views: { label: 'Total views (this version)' },
 	downloads_all_time: { label: 'Downloads (all time)' },
+	downloads_tracked: { label: 'Downloads (since first recorded day)' },
 	downloads_30d: { label: 'Downloads (last 30 days)' },
 	likes: { label: 'Likes' },
 	stars: { label: 'Stars' },

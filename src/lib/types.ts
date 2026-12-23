@@ -14,12 +14,14 @@ export interface LeaderboardRow {
 	iconUrl?: string | null;
 	tags?: string[];
 	sparkline?: (number | null)[]; // daily new downloads, oldest → newest, null = no data
+	platform?: 'openvsx' | 'vscode' | 'jetbrains'; // set on the per-marketplace rows only
 }
 
 // static/latest.json — loaded eagerly by the index page (top rows + pinned)
 export interface LatestJson {
 	rows: LeaderboardRow[];
 	movers: LeaderboardRow[];
+	platformRows: LeaderboardRow[]; // one per marketplace for the author's extensions
 	totalCount: number;
 	latestDate: string | null;
 	generatedAt: string | null;

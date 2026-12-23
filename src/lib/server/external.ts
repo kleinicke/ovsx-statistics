@@ -41,24 +41,27 @@ export async function saveExternal(item: ExternalItem, date: string, scrapedAt: 
 	await db.insert(extensionTags).values({ extensionId: ext!.id, tag: item.tag }).onConflictDoNothing();
 	// Today's row comes last and replaces a history row of the same date
 	const series = [...(item.history ?? []).filter((h) => h.date < date), { date, count: item.count }];
-	await db
-		.insert(snapshots)
-		.values(
-			series.map((h) => ({
-				extensionId: ext!.id,
-				date: h.date,
-				scrapedAt,
-				downloadCount: h.count,
-				version: item.version
-			}))
-		)
-		.onConflictDoUpdate({
-			target: [snapshots.extensionId, snapshots.date],
-			set: {
-				downloadCount: sql`excluded.download_count`,
-				version: sql`excluded.version`,
-				scrapedAt: sql`excluded.scraped_at`
-			}
-		});
+	// In chunks: a long history would exceed the statement's parameter limit
+	for (let i = 0; i < series.length; i += 500) {
+		await db
+			.insert(snapshots)
+			.values(
+				series.slice(i, i + 500).map((h) => ({
+					extensionId: ext!.id,
+					date: h.date,
+					scrapedAt,
+					downloadCount: h.count,
+					version: item.version
+				}))
+			)
+			.onConflictDoUpdate({
+				target: [snapshots.extensionId, snapshots.date],
+				set: {
+					downloadCount: sql`excluded.download_count`,
+					version: sql`excluded.version`,
+					scrapedAt: sql`excluded.scraped_at`
+				}
+			});
+	}
 	await saveMetrics(ext!.id, date, item.metrics);
 }

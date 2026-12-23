@@ -1,11 +1,28 @@
 import { fetchJson } from './http.js';
 import { saveExternal } from './external.js';
-import { GITHUB_NAMESPACE } from '../utils.js';
+import { GITHUB_NAMESPACE, GITHUB_RELEASES_NAMESPACE } from '../utils.js';
 
 const GITHUB_API = 'https://api.github.com/repos';
 
 // GitHub repos whose stars are tracked ("owner/name").
-const REPOS = ['kleinicke/fastforks', 'kleinicke/tapirscan', 'kleinicke/tiff-visualizer', 'kleinicke/ply-visualizer'];
+const REPOS = [
+	'kleinicke/fastforks',
+	'kleinicke/tapirscan',
+	'kleinicke/tiff-visualizer',
+	'kleinicke/ply-visualizer',
+	'zxing-cpp/zxing-cpp',
+	'rxing-core/rxing',
+	'eventualbuddha/zedbar',
+	'kamilkrzywanski/barleader'
+];
+
+// Projects distributed as GitHub release files instead of through a package registry.
+const RELEASE_REPOS = ['kamilkrzywanski/barleader'];
+const RELEASE_PAGE = 100;
+
+interface GithubRelease {
+	assets: { download_count: number }[];
+}
 
 interface GithubRepo {
 	full_name: string;
@@ -46,7 +63,7 @@ export async function scrapeGithubStars(): Promise<{ scraped: number; errors: st
 					displayName: repo.full_name,
 					description: repo.description?.slice(0, 300) ?? null,
 					repoUrl: repo.html_url,
-					pinned: true,
+					pinned: full.startsWith('kleinicke/'),
 					tag: repo.full_name.split('/')[0],
 					count: repo.stargazers_count,
 					version: repo.pushed_at?.slice(0, 10) ?? '1',
@@ -63,6 +80,40 @@ export async function scrapeGithubStars(): Promise<{ scraped: number; errors: st
 			scraped++;
 		} catch (e) {
 			errors.push(`${full}: ${e}`);
+		}
+	}
+
+	for (const full of RELEASE_REPOS) {
+		try {
+			const releases: GithubRelease[] = [];
+			for (let page = 1; ; page++) {
+				const batch = await fetchJson<GithubRelease[]>(
+					`${GITHUB_API}/${full}/releases?per_page=${RELEASE_PAGE}&page=${page}`,
+					{ headers }
+				);
+				releases.push(...batch);
+				if (batch.length < RELEASE_PAGE) break;
+			}
+			const downloads = releases.flatMap((r) => r.assets).reduce((sum, a) => sum + a.download_count, 0);
+			await saveExternal(
+				{
+					namespace: GITHUB_RELEASES_NAMESPACE,
+					name: full.replaceAll('/', '~'),
+					displayName: full,
+					description: 'Downloads of the files attached to GitHub releases',
+					repoUrl: `https://github.com/${full}/releases`,
+					pinned: false,
+					tag: full.split('/')[0],
+					count: downloads,
+					version: '1',
+					metrics: { downloads_all_time: downloads }
+				},
+				date,
+				scrapedAt
+			);
+			scraped++;
+		} catch (e) {
+			errors.push(`${full} releases: ${e}`);
 		}
 	}
 

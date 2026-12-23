@@ -4,6 +4,7 @@ import type { LatestJson } from '$lib/types.js';
 const emptyLatest: LatestJson = {
 	rows: [],
 	movers: [],
+	platformRows: [],
 	totalCount: 0,
 	latestDate: null,
 	generatedAt: null

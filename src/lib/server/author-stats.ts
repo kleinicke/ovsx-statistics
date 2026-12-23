@@ -1,8 +1,8 @@
 import { and, desc, eq } from 'drizzle-orm';
 import { db } from './db/index.js';
 import { extensions, jetbrainsSnapshots, snapshots, vsCodeSnapshots } from './db/schema.js';
+import { AUTHOR_EXTENSIONS, AUTHOR_NAMESPACE } from '../utils.js';
 
-const AUTHOR_EXTENSIONS = ['tiff-visualizer', 'ply-visualizer'];
 
 // Latest count per marketplace for the author's own extensions. Exported as a
 // static file because the personal website reads it cross-origin.
@@ -13,7 +13,7 @@ export async function getAuthorStats() {
 		const ext = await db
 			.select({ id: extensions.id })
 			.from(extensions)
-			.where(and(eq(extensions.namespace, 'kleinicke'), eq(extensions.name, name)))
+			.where(and(eq(extensions.namespace, AUTHOR_NAMESPACE), eq(extensions.name, name)))
 			.get();
 		if (!ext) continue;
 
