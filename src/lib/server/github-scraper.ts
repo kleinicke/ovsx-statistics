@@ -16,8 +16,15 @@ const REPOS = [
 	'kamilkrzywanski/barleader'
 ];
 
-// Projects distributed as GitHub release files instead of through a package registry.
-const RELEASE_REPOS = ['kamilkrzywanski/barleader'];
+// Repos whose release files are downloaded (libraries, source archives uploaded by the project).
+// The visualizers' release files are the README's GIFs, so their counts are image loads, not installs.
+const RELEASE_REPOS = [
+	'kleinicke/tapirscan',
+	'kleinicke/tiff-visualizer',
+	'kleinicke/ply-visualizer',
+	'zxing-cpp/zxing-cpp',
+	'kamilkrzywanski/barleader'
+];
 const RELEASE_PAGE = 100;
 
 interface GithubRelease {
@@ -102,7 +109,7 @@ export async function scrapeGithubStars(): Promise<{ scraped: number; errors: st
 					displayName: full,
 					description: 'Downloads of the files attached to GitHub releases',
 					repoUrl: `https://github.com/${full}/releases`,
-					pinned: false,
+					pinned: full.startsWith('kleinicke/'),
 					tag: full.split('/')[0],
 					count: downloads,
 					version: '1',
