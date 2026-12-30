@@ -13,7 +13,14 @@ const REPOS = [
 	'zxing-cpp/zxing-cpp',
 	'rxing-core/rxing',
 	'eventualbuddha/zedbar',
-	'kamilkrzywanski/barleader'
+	'kamilkrzywanski/barleader',
+	// pinned on github.com/janosh
+	'janosh/matbench-discovery',
+	'janosh/matterviz',
+	'janosh/pymatviz',
+	'janosh/diagrams',
+	'materialsproject/pymatgen',
+	'janosh/blog'
 ];
 
 // Repos whose release files are downloaded (libraries, source archives uploaded by the project).
